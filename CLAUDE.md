@@ -236,18 +236,19 @@ npm run build              # regenerate web UI + version.h only
 
 `package.json` `version` field is the **single source of truth**. SemVer `MAJOR.MINOR.PATCH`. `tools/cdata.js` derives `include/version.h` on every build. `FW_VERSION_MAJOR/MINOR` are also embedded in every ArtPollReply (bytes 16-17).
 
+The version changes **only in a release commit**, never per change:
+
+- Between releases `package.json` holds the target version with a `-dev` suffix (e.g. `0.3.0-dev`). `-dev` builds are for local testing only — never flashed to show hardware as a release, never published.
+- The release commit strips `-dev`, is tagged `vX.Y.Z` on the default branch and gets a GitHub release with the firmware binary.
+- Bump level of a release = the heaviest change in it:
+
 | Bump | When |
 |---|---|
-| **PATCH** | Default for every change — bug fixes, refactors, new features, new web routes, NVS additions. |
-| **MINOR** | A coherent batch of features ships together (release milestone) or behaviour change worth flagging via the ArtPollReply minor byte. |
+| **PATCH** | Fixes and small, compatible improvements only. |
+| **MINOR** | New features or a behaviour change worth flagging via the ArtPollReply minor byte. |
 | **MAJOR** | Breaking change: NVS layout wipe, pin remap, protocol-incompatible Art-Net change, removal of an `/api/*` route. |
 
-### How to bump
-
-1. Edit `package.json` → increment `"version"`.
-2. `pio run` regenerates `version.h` + UI HTML headers (PIO pre-build hook).
-3. Commit `package.json` together with the code change. **Do not** commit `include/version.h` or `include/html_*.h`.
-4. If NVS layout changed (new field, renamed key, removed key): note the migration in the commit message. Removed/repurposed keys → MAJOR.
+Never commit `include/version.h` or `include/html_*.h` (generated). If the NVS layout changes (new field, renamed key, removed key), note the migration in the commit message; removed or repurposed keys make the release MAJOR.
 
 ## Flicker Protection / Hardening
 
