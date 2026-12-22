@@ -1,4 +1,5 @@
 #include "protocols/ArtNetSource.h"
+#include "protocols/SequenceCheck.h"
 #include "Lumox.h"
 #include "config.h"
 
@@ -125,15 +126,15 @@ bool ArtNetSource::_parseDmx(const uint8_t* buf, int len, IPAddress sender) {
     if (len < 18 + dataLen) return false;
 
     // Sequence check (byte 12). seq=0 disables ordering (spec). Reject
-    // strictly older packets from same sender — int8 cast handles wrap.
+    // strictly older packets from same sender while its stream is live — after
+    // DMX_LINK_STALE_MS a restarted sender may begin at any number.
     // Duplicates (diff == 0) accepted: senders that hold a static frame
     // and re-emit with same seq byte (e.g. QLC+ EFX Partial) rely on this.
     // cfgSkipStaleSeq=false bypasses the check entirely (debug aid).
     const uint8_t seq = buf[12];
     if (seq != 0 && lx.cfgSkipStaleSeq) {
         if (sender == _lastSeqSender && _lastSeq != 0) {
-            const int8_t diff = (int8_t)(seq - _lastSeq);
-            if (diff < 0) {
+            if (isOldSequence(seq, _lastSeq, millis() - _lastSeqMs, DMX_LINK_STALE_MS)) {
                 lx.statsArtnetStale++;
                 return false;
             }
@@ -150,12 +151,14 @@ bool ArtNetSource::_parseDmx(const uint8_t* buf, int len, IPAddress sender) {
         // Update seq state — flush only happens on OpSync.
         _lastSeq       = seq;
         _lastSeqSender = sender;
+        _lastSeqMs     = millis();
         return true;
     }
 
     if (lx.feedDmxFrame(&buf[18], dataLen, sender)) {
         _lastSeq       = seq;
         _lastSeqSender = sender;
+        _lastSeqMs     = millis();
         return true;
     }
     // Sender locked out — drop seq tracking so the next packet from the

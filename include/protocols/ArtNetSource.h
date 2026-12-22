@@ -32,6 +32,7 @@ private:
     uint8_t   _udpBuf[600] = {0};
     uint8_t   _lastSeq     = 0;
     IPAddress _lastSeqSender;
+    uint32_t  _lastSeqMs   = 0;   // millis() of the last accepted frame
     uint16_t  _nodeReportSeq = 0;
 
     // ArtSync shadow — written while in sync mode, flipped to the live buffer

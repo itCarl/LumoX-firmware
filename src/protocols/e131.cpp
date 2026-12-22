@@ -1,4 +1,5 @@
 #include "protocols/E131Source.h"
+#include "protocols/SequenceCheck.h"
 #include "Lumox.h"
 #include "config.h"
 
@@ -174,13 +175,13 @@ bool E131Source::_dispatch(const uint8_t* buf, int len, IPAddress sender) {
         }
     }
 
-    // Sequence — 8-bit wrap. Reject strictly-older packets from same sender.
+    // Sequence — 8-bit wrap. Reject strictly-older packets from same sender
+    // while its stream is live; after DMX_LINK_STALE_MS it may have restarted.
     // Toggleable: cfgSkipStaleSeq=false bypasses this check (use only for
     // debugging buggy senders that recycle sequence bytes).
     const uint8_t seq = buf[E131_SEQNUM_OFFSET];
     if (lx.cfgSkipStaleSeq && sender == _lastSeqSender && _lastPrioMs != 0) {
-        const int8_t diff = (int8_t)(seq - _lastSeq);
-        if (diff < 0) return false;
+        if (isOldSequence(seq, _lastSeq, now - _lastPrioMs, DMX_LINK_STALE_MS)) return false;
     }
 
     const uint16_t slotCount = pvCount - 1;   // exclude start code
